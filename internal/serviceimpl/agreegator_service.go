@@ -74,7 +74,7 @@ func (s *aggregatorService) GetReferrerMembersStats(req request.GetMemberRequest
 	}
 
 	// Apply pagination after counting
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.MemberSortColumns)
 
 	// Execute the query and scan results
 	rows, err := query.Rows()

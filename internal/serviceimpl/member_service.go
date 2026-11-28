@@ -124,7 +124,7 @@ func (s *referrerService) GetMembers(req request.GetMemberRequest) ([]models.Mem
 	}
 
 	// Apply pagination conditions
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.MemberSortColumns)
 
 	// Fetch records with pagination
 	if err := query.Preload("Campaigns").Preload("ReferredByMember").Find(&referrers).Error; err != nil {

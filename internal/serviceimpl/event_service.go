@@ -143,7 +143,7 @@ func (s *eventService) GetEvents(req request.GetEventsRequest) ([]models.Event, 
 	}
 
 	// Apply pagination conditions
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.EventSortColumns)
 
 	// Fetch records with pagination
 	if err := query.Find(&events).Error; err != nil {

@@ -256,7 +256,7 @@ func (s *campaignService) GetCampaigns(req request.GetCampaignsRequest) ([]model
 	}
 
 	// Apply pagination conditions
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.CampaignSortColumns)
 
 	// Fetch records with pagination
 	if err := query.Preload("Events").Find(&campaigns).Error; err != nil {

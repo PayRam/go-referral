@@ -34,7 +34,7 @@ func ApplyGetEventRequest(req GetEventsRequest, query *gorm.DB) *gorm.DB {
 		query = query.Where("referral_events.key = ?", *req.Key)
 	}
 	if req.Name != nil {
-		query = query.Where("referral_events.name LIKE ?", "%"+*req.Name+"%")
+		query = likeContains(query, "referral_events.name", *req.Name)
 	}
 	if req.EventType != nil {
 		query = query.Where("referral_events.event_type = ?", *req.EventType)

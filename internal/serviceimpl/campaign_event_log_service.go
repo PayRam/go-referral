@@ -41,7 +41,7 @@ func (s *campaignEventLogService) GetCampaignEventLogs(req request.GetCampaignEv
 	}
 
 	// Apply pagination conditions
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.CampaignEventLogSortColumns)
 
 	// Fetch records with pagination
 	if err := query.Preload("Campaign").Preload("Event").Preload("Member").Preload("ReferredReward").Preload("RefereeReward").Find(&campaignEventLogs).Error; err != nil {
