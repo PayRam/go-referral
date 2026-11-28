@@ -74,7 +74,7 @@ func (s *aggregatorService) GetReferrerMembersStats(req request.GetMemberRequest
 	}
 
 	// Apply pagination after counting
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.MemberSortColumns)
 
 	// Execute the query and scan results
 	rows, err := query.Rows()
@@ -135,18 +135,28 @@ func (s *aggregatorService) GetRewardsStats(req request.GetRewardRequest) ([]res
 		return &parsed, nil
 	}
 
+	// The stats cover only the request's projects, when it names any; the
+	// date range below is read from the same rows.
+	rewardsInScope := func() *gorm.DB {
+		query := s.DB.Table("referral_rewards")
+		if len(req.Projects) > 0 {
+			query = query.Where("project IN ?", req.Projects)
+		}
+		return query
+	}
+
 	// Handle date range logic
 	if req.PaginationConditions.StartDate == nil || req.PaginationConditions.EndDate == nil {
 		var dateRangeStartStr, dateRangeEndStr string
 
-		if err := s.DB.Table("referral_rewards").
-			Select(`COALESCE(TO_CHAR(MIN(created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '')`).
+		if err := rewardsInScope().
+			Select(`COALESCE(TO_CHAR(MIN(created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')`).
 			Row().Scan(&dateRangeStartStr); err != nil {
 			return nil, fmt.Errorf("failed to fetch earliest created_at date: %w", err)
 		}
 
-		if err := s.DB.Table("referral_rewards").
-			Select(`COALESCE(TO_CHAR(MAX(created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '')`).
+		if err := rewardsInScope().
+			Select(`COALESCE(TO_CHAR(MAX(created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')`).
 			Row().Scan(&dateRangeEndStr); err != nil {
 			return nil, fmt.Errorf("failed to fetch latest created_at date: %w", err)
 		}
@@ -184,20 +194,33 @@ func (s *aggregatorService) GetRewardsStats(req request.GetRewardRequest) ([]res
 		END
 	`
 
+	// Both dates are set by now. Every request value is a bound parameter;
+	// the only text formatted into rawSQL is dateCaseExpr and the "$n"
+	// placeholders built here, constants of this function, never request data.
+	args := []interface{}{days, req.PaginationConditions.StartDate, req.PaginationConditions.EndDate}
+	projectFilter := ""
+	if len(req.Projects) > 0 {
+		placeholders := make([]string, len(req.Projects))
+		for i, project := range req.Projects {
+			args = append(args, project)
+			placeholders[i] = fmt.Sprintf("$%d", len(args))
+		}
+		projectFilter = "AND project IN (" + strings.Join(placeholders, ", ") + ")"
+	}
+
 	rawSQL := fmt.Sprintf(`
 		SELECT
 			%s AS date,
 			SUM(amount) AS total_rewards,
 			COUNT(DISTINCT rewarded_member_reference_id) AS unique_referrers
 		FROM referral_rewards
-		WHERE created_at BETWEEN
-			COALESCE($2, (SELECT MIN(created_at) FROM referral_rewards)) AND
-			COALESCE($3, (SELECT MAX(created_at) FROM referral_rewards))
+		WHERE created_at BETWEEN $2 AND $3
+		%s
 		GROUP BY %s
 		ORDER BY MIN(created_at)
-	`, dateCaseExpr, dateCaseExpr)
+	`, dateCaseExpr, projectFilter, dateCaseExpr)
 
-	if err := s.DB.Raw(rawSQL, days, req.PaginationConditions.StartDate, req.PaginationConditions.EndDate).
+	if err := s.DB.Raw(rawSQL, args...).
 		Scan(&results).Error; err != nil {
 		return nil, fmt.Errorf("failed to fetch rewards stats: %w", err)
 	}

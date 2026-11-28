@@ -982,6 +982,21 @@ func TestAggregator(t *testing.T) {
 	}
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(rewardsStats))
+
+	// Stats for one project count only that project's rewards.
+	rewardsStats, err = referralService.AggregatorService.GetRewardsStats(request.GetRewardRequest{
+		Projects: []string{"onetimeproject"},
+	})
+	assert.NoError(t, err)
+	if assert.Equal(t, 1, len(rewardsStats)) {
+		assert.Equal(t, "15.075", rewardsStats[0].TotalRewards.String())
+	}
+
+	rewardsStats, err = referralService.AggregatorService.GetRewardsStats(request.GetRewardRequest{
+		Projects: []string{"no-such-project"},
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, 0, len(rewardsStats))
 }
 
 func TestTotalRewardEarned(t *testing.T) {

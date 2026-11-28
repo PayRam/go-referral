@@ -76,10 +76,10 @@ func ApplyGetCampaignRequest(req GetCampaignsRequest, query *gorm.DB) *gorm.DB {
 		query = query.Where("referral_campaigns.id IN (?)", req.IDs)
 	}
 	if req.Name != nil {
-		query = query.Where("referral_campaigns.name LIKE ?", "%"+*req.Name+"%")
+		query = likeContains(query, "referral_campaigns.name", *req.Name)
 	}
 	if req.CurrencyCode != nil {
-		query = query.Where("referral_campaigns.currency_code LIKE ?", "%"+*req.CurrencyCode+"%")
+		query = likeContains(query, "referral_campaigns.currency_code", *req.CurrencyCode)
 	}
 	if req.Status != nil {
 		query = query.Where("referral_campaigns.status = ?", *req.Status)

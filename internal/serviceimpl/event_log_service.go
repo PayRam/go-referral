@@ -88,7 +88,7 @@ func (s *eventLogService) GetEventLogs(req request.GetEventLogRequest) ([]models
 	}
 
 	// Apply pagination conditions
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.EventLogSortColumns)
 
 	// Fetch records with pagination
 	if err := query.Preload("Member").Preload("ReferredReward").Preload("RefereeReward").Find(&eventLogs).Error; err != nil {

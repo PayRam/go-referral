@@ -75,7 +75,7 @@ func (s *rewardService) GetRewards(req request.GetRewardRequest) ([]models.Rewar
 	}
 
 	// Apply pagination conditions
-	query = request.ApplyPaginationConditions(query, req.PaginationConditions)
+	query = request.ApplyPaginationConditions(query, req.PaginationConditions, request.RewardSortColumns)
 
 	// Fetch records with pagination
 	if err := query.Preload("RewardedMember").Preload("RelatedMember").Find(&rewards).Error; err != nil {
