@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PayRam/go-referral/internal/serviceimpl"
 	"github.com/PayRam/go-referral/request"
@@ -220,5 +221,41 @@ func TestListQueriesRejectHostileGroupByAndSelectFields(t *testing.T) {
 				t.Fatalf("allowlisted groupBy not applied: %v", sqlOf(statements))
 			}
 		})
+	}
+}
+
+// Expected: reward stats cover only the request's projects, every project is
+// a bound parameter, and a request without projects keeps today's query.
+func TestRewardsStatsAreScopedToRequestProjects(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
+	stats := func(projects []string) statement {
+		t.Helper()
+		db, statements := dryRunDB(t)
+		_, _ = serviceimpl.NewAggregatorService(db).GetRewardsStats(request.GetRewardRequest{
+			Projects:             projects,
+			PaginationConditions: request.PaginationConditions{StartDate: &start, EndDate: &end},
+		})
+		if len(*statements) != 1 {
+			t.Fatalf("want 1 statement, got %v", sqlOf(*statements))
+		}
+		return (*statements)[0]
+	}
+
+	hostileProject := "1') OR 1=1 --"
+	scoped := stats([]string{"7", hostileProject})
+	if !strings.Contains(scoped.sql, "AND project IN ($4, $5)") {
+		t.Fatalf("stats not scoped to projects: %s", scoped.sql)
+	}
+	if strings.Contains(scoped.sql, "OR 1=1") {
+		t.Fatalf("project value reached SQL text: %s", scoped.sql)
+	}
+	if len(scoped.vars) != 5 || scoped.vars[3] != "7" || scoped.vars[4] != hostileProject {
+		t.Fatalf("project vars = %#v", scoped.vars)
+	}
+
+	unscoped := stats(nil)
+	if strings.Contains(unscoped.sql, "project") || len(unscoped.vars) != 3 {
+		t.Fatalf("request without projects changed: %s %#v", unscoped.sql, unscoped.vars)
 	}
 }
